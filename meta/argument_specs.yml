@@ -52,9 +52,11 @@ argument_specs:
         default: true
       telegraf_repo_gpgkey:
         description:
-          - GPG key for the repository, a URL or a path on the host.
+          - GPG key for the repository, a URL or a path on the host. The default
+            is the current InfluxData signing key bundle, which verifies both
+            packages signed before and after the January 2026 key rotation.
         type: str
-        default: https://repos.influxdata.com/influxdata-archive_compat.key
+        default: https://repos.influxdata.com/influxdata-archive.key
       telegraf_repo_gpgcheck:
         description:
           - Verify package signatures against the GPG key.

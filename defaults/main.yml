@@ -27,7 +27,11 @@ telegraf_repo_baseurl: >-
 # Keep the repository enabled for routine `dnf update`, or disable it and pin
 # telegraf_version so only this role changes the package.
 telegraf_repo_enabled: true
-telegraf_repo_gpgkey: "https://repos.influxdata.com/influxdata-archive_compat.key"
+# InfluxData rotated its package signing key in January 2026: the archive key
+# is the current bundle (primary key plus the retired and the new signing
+# subkeys), so both old and new packages verify; the standalone
+# influxdata-archive_compat.key expired 2026-01-17 and only covers old ones.
+telegraf_repo_gpgkey: "https://repos.influxdata.com/influxdata-archive.key"
 telegraf_repo_gpgcheck: true
 
 # Exact release to install, e.g. "1.40.4"; "" (the default) installs the newest
