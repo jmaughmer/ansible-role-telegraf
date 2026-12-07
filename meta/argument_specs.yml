@@ -283,7 +283,7 @@ argument_specs:
         options:
           name:
             description:
-              - The plugin, e.g. C(lowpass) — becomes C([[aggregators.lowpass]]).
+              - The plugin, e.g. C(minmax) — becomes C([[aggregators.minmax]]).
             type: str
             required: true
           file:

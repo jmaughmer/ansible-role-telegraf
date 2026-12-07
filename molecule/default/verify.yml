@@ -81,7 +81,7 @@
         - system-molecule.conf
         - file.conf
         - rename.conf
-        - lowpass.conf
+        - minmax.conf
       register: dropin_contents
 
     - name: Assert the drop-ins hold the rendered plugin configuration
@@ -99,7 +99,7 @@
           - "'[[processors.rename.replace]]' in all_dropins"
           - "'tag = \"path\"' in all_dropins"
           - "'dest = \"resource\"' in all_dropins"
-          - "'[[aggregators.lowpass]]' in all_dropins"
+          - "'[[aggregators.minmax]]' in all_dropins"
           - "'period = \"30s\"' in all_dropins"
         fail_msg: "{{ all_dropins }}"
       vars:
@@ -151,7 +151,7 @@
         fail_msg: "drop-ins: {{ final_dropins.files | map(attribute='path') | map('basename') | sort }}"
       vars:
         expected_dropins: >-
-          {{ ['cpu.conf', 'disk-molecule.conf', 'file.conf', 'lowpass.conf',
+          {{ ['cpu.conf', 'disk-molecule.conf', 'file.conf', 'minmax.conf',
               'mem.conf', 'mem-extra.conf', 'rename.conf', 'system-molecule.conf'] }}
 
     # Telegraf's first collection lands about one interval plus one flush

@@ -168,7 +168,7 @@ telegraf_processors:
           dest: resource
 
 telegraf_aggregators:
-  - name: lowpass
+  - name: minmax
     options:
       period: "30s"
 ```
