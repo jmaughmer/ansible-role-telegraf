@@ -19,6 +19,10 @@
           tagdrop:
             cpu: ["cpu99"]
       - name: mem
+      # Two instances of one plugin: the file key gives the second one its own
+      # drop-in name (the default — the plugin name — would collide).
+      - name: mem
+        file: mem-extra
       # Two instances of one plugin need distinct file names; disk keeps the
       # role-rendered file name it is asserted under.
       - name: disk

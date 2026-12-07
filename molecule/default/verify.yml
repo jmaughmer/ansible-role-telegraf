@@ -76,6 +76,7 @@
       loop:
         - cpu.conf
         - mem.conf
+        - mem-extra.conf
         - disk-molecule.conf
         - system-molecule.conf
         - file.conf
@@ -146,9 +147,12 @@
       ansible.builtin.assert:
         that: >-
           {{ final_dropins.files | map(attribute='path') | map('basename') | sort
-             == ['cpu.conf', 'disk-molecule.conf', 'file.conf', 'lowpass.conf',
-                 'mem.conf', 'rename.conf', 'system-molecule.conf'] }}
+             == expected_dropins }}
         fail_msg: "drop-ins: {{ final_dropins.files | map(attribute='path') | map('basename') | sort }}"
+      vars:
+        expected_dropins: >-
+          {{ ['cpu.conf', 'disk-molecule.conf', 'file.conf', 'lowpass.conf',
+              'mem.conf', 'mem-extra.conf', 'rename.conf', 'system-molecule.conf'] }}
 
     # Telegraf's first collection lands about one interval plus one flush
     # after the service starts; the file output writes line protocol to

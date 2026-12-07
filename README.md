@@ -211,7 +211,7 @@ with SELinux enforcing, the paths containers never could.
 [`prepare.yml`](molecule/default/prepare.yml) gets the VMs onto the lab
 resolver and lays down an unmanaged drop-in for the purge to remove. The
 sequence is destroy → syntax → create → prepare → converge → idempotence →
-check → verify → destroy. Converge configures global tags, four inputs
+check → verify → destroy. Converge configures global tags, five input entries
 (including a sub-table and two instances of one plugin via `file:`), a stdout
 output, a processor with an array of tables and an aggregator;
 [`verify.yml`](molecule/default/verify.yml) asserts the rendered files hold
