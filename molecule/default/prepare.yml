@@ -75,7 +75,17 @@
   hosts: all
   tasks:
     # Fixture for the drop-in purge: a *.conf the role did not render. The role
-    # removes it while configuring; verify asserts it is gone.
+    # removes it while configuring; verify asserts it is gone. The telegraf
+    # package is not installed yet — converge does that — so the directory is
+    # created here, and the copy module will not create it.
+    - name: Create the drop-in directory
+      ansible.builtin.file:
+        path: /etc/telegraf/telegraf.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
     - name: Create an unmanaged drop-in
       ansible.builtin.copy:
         dest: /etc/telegraf/telegraf.d/stray.conf
