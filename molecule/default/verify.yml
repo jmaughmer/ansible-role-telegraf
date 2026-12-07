@@ -147,7 +147,7 @@
       ansible.builtin.assert:
         that: >-
           {{ final_dropins.files | map(attribute='path') | map('basename') | sort
-             == expected_dropins }}
+             == expected_dropins | sort }}
         fail_msg: "drop-ins: {{ final_dropins.files | map(attribute='path') | map('basename') | sort }}"
       vars:
         expected_dropins: >-
