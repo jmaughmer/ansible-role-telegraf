@@ -1,0 +1,20 @@
+---
+# On a host that has never been provisioned, the unit does not exist yet, and
+# the systemd module hard-fails on a missing unit even in --check mode. Guard
+# with an installed-binary check (stat runs even in --check, so the guard stays
+# truthful there).
+- name: Service | Check whether telegraf is installed
+  ansible.builtin.stat:
+    path: /usr/bin/telegraf
+  register: __telegraf_bin
+  check_mode: false
+
+- name: Service | Enable and start telegraf
+  ansible.builtin.systemd:
+    name: telegraf
+    state: "{{ telegraf_service_state }}"
+    enabled: "{{ telegraf_service_enabled }}"
+  when: __telegraf_bin.stat.exists | default(false)
+
+- name: Service | Flush handlers so new configuration is active
+  ansible.builtin.meta: flush_handlers

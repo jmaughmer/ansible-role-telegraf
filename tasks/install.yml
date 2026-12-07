@@ -1,0 +1,44 @@
+---
+# Only what the role needs to decide whether a pinned install is already in
+# place; never fails (rpm -q exits 1 for an absent package).
+- name: Install | Query the installed telegraf version
+  ansible.builtin.command:  # noqa: command-instead-of-module - package_facts reads every package; this needs one
+    cmd: rpm -q --queryformat '%{VERSION}' telegraf
+  register: __telegraf_pkg_query
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Install | Set the installed-version fact
+  ansible.builtin.set_fact:
+    __telegraf_installed_version: "{{ (__telegraf_pkg_query.stdout | trim) if __telegraf_pkg_query.rc == 0 else '' }}"
+
+- name: Install | Check the package source provides the requested version
+  ansible.builtin.import_tasks: package_version_check.yml
+  when:
+    - telegraf_version | length > 0
+    - __telegraf_installed_version != telegraf_version
+
+- name: Install | Install telegraf
+  ansible.builtin.dnf:
+    name: "{{ ['telegraf-' ~ telegraf_version] if telegraf_version | length > 0 else ['telegraf'] }}"
+    state: present
+    # The role's repository, enabled or not: a pinned install must find the
+    # version even when telegraf_repo_enabled is false.
+    enablerepo: "{{ ['influxdata'] if telegraf_manage_repo | bool else omit }}"
+    lock_timeout: "{{ telegraf_dnf_lock_timeout }}"
+  register: __telegraf_install
+  until: __telegraf_install is not failed
+  retries: "{{ telegraf_task_retries }}"
+  delay: "{{ telegraf_task_delay }}"
+
+- name: Install | Install extra packages
+  ansible.builtin.dnf:
+    name: "{{ telegraf_extra_packages }}"
+    state: present
+    lock_timeout: "{{ telegraf_dnf_lock_timeout }}"
+  register: __telegraf_extra
+  until: __telegraf_extra is not failed
+  retries: "{{ telegraf_task_retries }}"
+  delay: "{{ telegraf_task_delay }}"
+  when: telegraf_extra_packages | length > 0

@@ -1,0 +1,13 @@
+---
+profile: production
+exclude_paths:
+  - .ansible/
+  - .cache/
+  - .github/
+skip_list:
+  - var-naming[no-role-prefix]  # internal __telegraf_ variables are intentionally double-underscored
+
+# examples/playbook.yml applies the role by the name it is installed under from
+# examples/requirements.yml, which is not present here.
+mock_roles:
+  - telegraf

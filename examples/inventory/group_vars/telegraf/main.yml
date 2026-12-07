@@ -1,0 +1,21 @@
+---
+# A minimal working configuration: system metrics to stdout, tagged with the
+# environment. Swap the output for an InfluxDB, Kafka or HTTP endpoint and add
+# inputs the same way.
+telegraf_global_tags:
+  environment: production
+
+telegraf_inputs:
+  - name: cpu
+    options:
+      percpu: true
+      totalcpu: true
+  - name: mem
+  - name: disk
+  - name: swap
+  - name: system
+
+telegraf_outputs:
+  - name: file
+    options:
+      files: ["stdout"]

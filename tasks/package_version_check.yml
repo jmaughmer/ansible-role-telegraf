@@ -1,0 +1,30 @@
+---
+# Runs only when a pinned install is about to happen. Confirms telegraf_version
+# exists in the package source before anything is changed. The index has to be
+# current to list a version published since the last update, so repoquery runs
+# against the live repository.
+- name: Install | Query available telegraf versions
+  ansible.builtin.command:
+    argv: >-
+      {{ ['dnf', '-q', 'repoquery', '--qf', '%{version}']
+         + (['--enablerepo=influxdata'] if telegraf_manage_repo | bool else [])
+         + ['telegraf'] }}
+  register: __telegraf_available
+  until: __telegraf_available is not failed
+  retries: "{{ telegraf_task_retries }}"
+  delay: "{{ telegraf_task_delay }}"
+  changed_when: false
+  check_mode: false
+
+- name: Install | Verify the requested version is available
+  vars:
+    __telegraf_versions: >-
+      {{ __telegraf_available.stdout_lines | map('trim') | select('match', '^[0-9]') | unique | list }}
+  ansible.builtin.assert:
+    that:
+      - telegraf_version in __telegraf_versions
+    fail_msg: >-
+      telegraf {{ telegraf_version }} is not available from the InfluxData
+      repository on {{ inventory_hostname }}
+      (available: {{ (__telegraf_versions | sort | join(', ')) or 'none' }}).
+    quiet: true

@@ -1,0 +1,7 @@
+---
+- name: Restart telegraf
+  ansible.builtin.systemd:
+    name: telegraf
+    state: restarted
+  when: telegraf_service_state == 'started'
+  listen: restart telegraf

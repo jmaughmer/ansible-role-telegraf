@@ -1,0 +1,152 @@
+---
+# =============================================================================
+# Platform
+# =============================================================================
+# Distributions accepted by preflight, as reported by ansible_facts['distribution'].
+# Enterprise Linux 9 and 10 are supported. Other Enterprise Linux rebuilds, such
+# as CentOS (Stream) or OracleLinux, can be added here but are not tested.
+telegraf_supported_distributions:
+  - RedHat
+  - AlmaLinux
+  - Rocky
+
+# =============================================================================
+# Package / repository
+# =============================================================================
+# Telegraf is not in the base Enterprise Linux repositories: it comes from
+# InfluxData's own repository (repos.influxdata.com). Set
+# telegraf_manage_repo: false when the repository is managed elsewhere (a
+# mirror, a Satellite content view); the packages then come from whatever
+# repositories are enabled on the host.
+telegraf_manage_repo: true
+
+# The yum repository on Enterprise Linux. The release and architecture are
+# filled from the host's facts.
+telegraf_repo_baseurl: >-
+  https://repos.influxdata.com/rhel/{{ ansible_facts['distribution_major_version'] }}/{{ ansible_facts['architecture'] }}/stable
+# Keep the repository enabled for routine `dnf update`, or disable it and pin
+# telegraf_version so only this role changes the package.
+telegraf_repo_enabled: true
+telegraf_repo_gpgkey: "https://repos.influxdata.com/influxdata-archive_compat.key"
+telegraf_repo_gpgcheck: true
+
+# Exact release to install, e.g. "1.40.4"; "" (the default) installs the newest
+# version the package source offers. When set, the role checks the version
+# exists in the package source before changing anything.
+telegraf_version: ""
+
+# Extra OS packages installed alongside telegraf, from the host's enabled
+# repositories.
+telegraf_extra_packages: []
+
+# =============================================================================
+# Service
+# =============================================================================
+telegraf_service_enabled: true
+# started (default), stopped, reloaded or restarted. The restart handler only
+# acts while this is "started".
+telegraf_service_state: started
+
+# =============================================================================
+# Configuration
+# =============================================================================
+# The role renders telegraf.conf — the [agent] table and [global_tags] — and
+# one drop-in file per plugin entry below into telegraf.d. The packaged
+# telegraf.conf is replaced: the role owns it. Drop-ins are the telegraf
+# package's own convention: the packaged unit loads every *.conf in
+# telegraf.d on every start (telegraf --config <dir>/telegraf.conf
+# --config-directory <dir>/telegraf.d).
+telegraf_config_dir: /etc/telegraf
+telegraf_dropin_dir: "{{ telegraf_config_dir }}/telegraf.d"
+# Drop-ins can hold credentials (output URLs, tokens), so they are group
+# readable only, for the telegraf service user. Keep the mode group- or
+# world-readable: telegraf runs as its own user.
+telegraf_config_owner: root
+telegraf_config_group: telegraf
+telegraf_config_mode: "0640"
+# Remove *.conf files in telegraf.d the role did not render, so the directory
+# holds exactly what the variables below describe. Drop-ins are flat: the role
+# renders one file per plugin entry directly in telegraf.d.
+telegraf_purge_dropins: true
+
+# =============================================================================
+# Agent (the [agent] table of telegraf.conf)
+# =============================================================================
+# The defaults match the telegraf binary's own defaults. Durations are quoted
+# strings: "10s", "1m", "500ms".
+telegraf_agent_interval: "10s"
+telegraf_agent_round_interval: true
+telegraf_agent_collection_jitter: "0s"
+telegraf_agent_flush_interval: "10s"
+telegraf_agent_flush_jitter: "0s"
+telegraf_agent_metric_batch_size: 1000
+telegraf_agent_metric_buffer_limit: 10000
+# Empty precision keeps telegraf's full metric precision.
+telegraf_agent_precision: ""
+# Empty hostname uses the host's hostname for the "host" tag.
+telegraf_agent_hostname: ""
+telegraf_agent_omit_hostname: false
+# quiet logs only error level messages; debug logs everything. Both are
+# written to telegraf.conf only when true.
+telegraf_agent_quiet: false
+telegraf_agent_debug: false
+
+# =============================================================================
+# Global tags (the [global_tags] table of telegraf.conf)
+# =============================================================================
+# Tags added to every metric, e.g. { environment: production, dc: us-east-1 }.
+# Tags set by plugins override these.
+telegraf_global_tags: {}
+
+# =============================================================================
+# Plugins
+# =============================================================================
+# Plugin entries, rendered as one drop-in file per entry in telegraf.d. Each
+# entry is a mapping:
+#   name:    the plugin, e.g. cpu — becomes [[inputs.cpu]] in the drop-in.
+#            Lower-case letters, digits and underscores only.
+#   file:    optional drop-in file name, without .conf; defaults to name. Use
+#            it to give two instances of one plugin distinct files.
+#   options: plugin options. Scalars and lists of scalars render under the
+#            plugin table; a mapping renders as a sub-table
+#            ([inputs.cpu.tagdrop]); a list of mappings renders as an array of
+#            tables ([[processors.rename.replace]]). Sub-tables always render
+#            after the scalars, so option order in the variable does not
+#            matter.
+# Example:
+#   telegraf_inputs:
+#     - name: cpu
+#       options:
+#         percpu: true
+#         totalcpu: true
+#     - name: disk
+#       file: disk-inodes
+#       options:
+#         fieldinclude: ["inodes*"]
+#   telegraf_outputs:
+#     - name: file
+#       options:
+#         files: ["stdout"]
+#   telegraf_processors:
+#     - name: rename
+#       options:
+#         replace:
+#           - tag: path
+#             dest: resource
+telegraf_inputs: []
+telegraf_outputs: []
+telegraf_processors: []
+telegraf_aggregators: []
+
+# =============================================================================
+# Network and logging
+# =============================================================================
+# Retries for tasks that download (GPG key, packages) or query the repository.
+telegraf_task_retries: 3
+telegraf_task_delay: 15
+# dnf repository per-request timeout (seconds) and download retries.
+telegraf_repo_timeout: 120
+telegraf_repo_retries: 10
+telegraf_dnf_lock_timeout: 300
+# Hide the output of the configuration tasks: drop-ins can hold credentials.
+telegraf_no_log: true

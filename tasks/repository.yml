@@ -1,0 +1,23 @@
+---
+- name: Repository | Import the InfluxData GPG key
+  ansible.builtin.rpm_key:
+    key: "{{ telegraf_repo_gpgkey }}"
+    state: present
+  register: __telegraf_rpm_key
+  until: __telegraf_rpm_key is not failed
+  retries: "{{ telegraf_task_retries }}"
+  delay: "{{ telegraf_task_delay }}"
+  when: telegraf_repo_gpgcheck | bool
+
+- name: Repository | Configure the InfluxData repository
+  ansible.builtin.yum_repository:
+    name: influxdata
+    description: "InfluxData Repository - RHEL {{ ansible_facts['distribution_major_version'] }}"
+    file: influxdata
+    baseurl: "{{ telegraf_repo_baseurl }}"
+    gpgcheck: "{{ telegraf_repo_gpgcheck | bool }}"
+    gpgkey: "{{ telegraf_repo_gpgkey }}"
+    enabled: "{{ telegraf_repo_enabled | bool }}"
+    timeout: "{{ telegraf_repo_timeout }}"
+    retries: "{{ telegraf_repo_retries }}"
+    state: present

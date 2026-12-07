@@ -1,0 +1,48 @@
+---
+- name: Converge
+  hosts: all
+  vars:
+    # Exercise the full configuration model: global tags, several inputs
+    # (including a sub-table and two instances of one plugin via file:), a
+    # stdout output, a processor with an array of tables, and an aggregator.
+    telegraf_global_tags:
+      environment: molecule
+      role: telegraf
+    telegraf_inputs:
+      - name: cpu
+        options:
+          percpu: true
+          totalcpu: true
+          # Glob: usage_guest and usage_guest_nice both go.
+          fieldexclude: ["usage_guest*", "usage_steal"]
+          # A sub-table: renders after the scalars regardless of order here.
+          tagdrop:
+            cpu: ["cpu99"]
+      - name: mem
+      # Two instances of one plugin need distinct file names; disk keeps the
+      # role-rendered file name it is asserted under.
+      - name: disk
+        file: disk-molecule
+      - name: system
+        file: system-molecule
+    telegraf_outputs:
+      - name: file
+        options:
+          # Line protocol on stdout: journald captures it, verify reads it.
+          files: ["stdout"]
+    telegraf_processors:
+      # An array of tables: renders as [[processors.rename.replace]] entries.
+      # The disk input carries a "path" tag; verify asserts it was renamed.
+      - name: rename
+        options:
+          replace:
+            - tag: path
+              dest: resource
+    telegraf_aggregators:
+      - name: lowpass
+        options:
+          period: "30s"
+  tasks:
+    - name: Include the role
+      ansible.builtin.include_role:
+        name: ansible-role-telegraf

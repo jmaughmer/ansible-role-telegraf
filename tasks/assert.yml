@@ -1,0 +1,60 @@
+---
+- name: Assert supported platform
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'RedHat'
+      - ansible_facts['distribution'] in telegraf_supported_distributions
+      - ansible_facts['distribution_major_version'] in __telegraf_supported_major_versions
+    fail_msg: >-
+      This role supports RHEL-compatible systems 9 and 10 from
+      {{ telegraf_supported_distributions | join(', ') }}
+      (telegraf_supported_distributions), not
+      {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}.
+    quiet: true
+
+- name: Assert the service state
+  ansible.builtin.assert:
+    that: telegraf_service_state in ['started', 'stopped', 'reloaded', 'restarted']
+    fail_msg: telegraf_service_state must be started, stopped, reloaded or restarted.
+    quiet: true
+
+- name: Assert the version pin
+  ansible.builtin.assert:
+    that: telegraf_version is match('^[0-9]+\.[0-9]+\.[0-9]+$')
+    fail_msg: >-
+      telegraf_version must be an exact release like 1.40.4, or "" for the newest
+      version the package source offers.
+    quiet: true
+  when: telegraf_version | length > 0
+
+- name: Assert the global tags are a mapping
+  ansible.builtin.assert:
+    that: telegraf_global_tags is mapping
+    fail_msg: telegraf_global_tags must be a mapping of tag name to tag value.
+    quiet: true
+
+- name: Assert the plugin entries
+  ansible.builtin.assert:
+    that:
+      - __telegraf_dropins | map(attribute='name') | reject('match', __telegraf_plugin_name_pattern) | list | length == 0
+      - __telegraf_dropins | map(attribute='file') | reject('match', __telegraf_file_name_pattern) | list | length == 0
+      - __telegraf_dropins | map(attribute='file') | unique | length == __telegraf_dropins | length
+      - __telegraf_dropins | selectattr('options', 'mapping') | list | length == __telegraf_dropins | length
+    fail_msg: >-
+      Every entry in telegraf_inputs, telegraf_outputs, telegraf_processors and
+      telegraf_aggregators needs a plugin name (lower-case letters, digits and
+      underscores, e.g. cpu or influxdb_v2), an options mapping, and a drop-in
+      file name — the file key, defaulting to the plugin name — that is safe as a
+      file name and unique across all four lists. Two instances of one plugin
+      need distinct file names.
+    quiet: true
+
+- name: Assert the plugin option values are renderable
+  ansible.builtin.assert:
+    that: __telegraf_bad_option_values | length == 0
+    fail_msg: >-
+      Plugin options must be scalars, lists of scalars, a mapping (rendered as a
+      sub-table) or a list of mappings (rendered as an array of tables). A list
+      mixing mappings and scalars, or a null value, cannot be rendered.
+      Offending entries: {{ __telegraf_bad_option_values | join(', ') }}.
+    quiet: true

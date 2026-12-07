@@ -1,0 +1,27 @@
+---
+- name: Validate role variables
+  ansible.builtin.import_tasks: assert.yml
+  tags:
+    - telegraf
+    - telegraf_assert
+    - telegraf_install
+    - telegraf_repo
+    - telegraf_config
+    - telegraf_service
+
+- name: Configure the package repository
+  ansible.builtin.import_tasks: repository.yml
+  when: telegraf_manage_repo | bool
+  tags: [telegraf, telegraf_install, telegraf_repo]
+
+- name: Install telegraf
+  ansible.builtin.import_tasks: install.yml
+  tags: [telegraf, telegraf_install]
+
+- name: Configure telegraf
+  ansible.builtin.import_tasks: configure.yml
+  tags: [telegraf, telegraf_config]
+
+- name: Manage the telegraf service
+  ansible.builtin.import_tasks: service.yml
+  tags: [telegraf, telegraf_service]

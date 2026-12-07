@@ -1,0 +1,76 @@
+{#- TOML emission helpers shared by the Telegraf configuration templates.
+    ansible-core has no TOML filter, so the role emits TOML itself:
+    toml_value renders one scalar, array or inline table; plugin_section
+    renders one plugin instance.
+
+    Whitespace note: ansible renders with trim_blocks and lstrip_blocks, so
+    the structural tags below are plain {% %} tags — trim_blocks removes the
+    newline after each tag, which is what keeps the rendered TOML
+    newline-exact. The literal newline after the plugin table header is what
+    terminates that header line; every other newline belongs to a tag and is
+    trimmed. -#}
+
+{#- A TOML value: booleans and numbers unquoted, strings as basic strings
+    (to_json quoting is valid TOML), lists inline, mappings inline. -#}
+{%- macro toml_value(value) -%}
+{%- if value is boolean -%}
+{{- 'true' if value else 'false' -}}
+{%- elif value is string -%}
+{{- value | to_json -}}
+{%- elif value is number -%}
+{{- value -}}
+{%- elif value is mapping -%}
+{{- '{' -}}
+{%- for item in value | dict2items -%}
+{{- item.key | to_json }} = {{ toml_value(item.value) }}{{ ', ' if not loop.last -}}
+{%- endfor -%}
+{{- '}' -}}
+{%- elif value is sequence -%}
+{{- '[' -}}
+{%- for val in value -%}
+{{- toml_value(val) }}{{ ', ' if not loop.last -}}
+{%- endfor -%}
+{{- ']' -}}
+{%- else -%}
+{{- value | to_json -}}
+{%- endif -%}
+{%- endmacro -%}
+
+{#- One plugin instance: [[inputs.cpu]] plus its options. Scalar and array
+    options render under the plugin table; a mapping option renders as a
+    sub-table ([inputs.cpu.tagdrop]); a list of mappings renders as an array of
+    tables ([[processors.rename.replace]]). TOML needs the tables after the
+    scalars, so the option order in the variable does not matter. -#}
+{%- macro plugin_section(kind, name, options) -%}
+{{ '[[' ~ kind ~ '.' ~ name ~ ']]' }}
+{% set plain = [] %}
+{% set tables = [] %}
+{% for item in options | dict2items %}
+{% set value = item.value %}
+{% if value is mapping %}
+{% set _ = tables.append({'key': item.key, 'value': value, 'array': false}) %}
+{% elif value is sequence and value is not string and (value | select('mapping') | list | length) > 0 %}
+{% set _ = tables.append({'key': item.key, 'value': value, 'array': true}) %}
+{% else %}
+{% set _ = plain.append(item) %}
+{% endif %}
+{% endfor %}
+{% for item in plain %}
+  {{ item.key }} = {{ toml_value(item.value) }}
+{% endfor %}
+{% for table in tables %}
+{% if table.array %}
+{% for entry in table.value %}
+{{ '[[' ~ kind ~ '.' ~ name ~ '.' ~ table.key ~ ']]' }}
+{% for sub in entry | dict2items %}
+  {{ sub.key }} = {{ toml_value(sub.value) }}
+{% endfor %}
+{% endfor %}
+{% else %}
+{{ '[' ~ kind ~ '.' ~ name ~ '.' ~ table.key ~ ']' }}
+{% for sub in table.value | dict2items %}
+  {{ sub.key }} = {{ toml_value(sub.value) }}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{%- endmacro -%}

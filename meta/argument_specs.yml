@@ -1,0 +1,330 @@
+---
+# Role entrypoint argument specification, mirroring defaults/main.yml.
+# Validated by ansible-core natively (and shown by `ansible-doc -t role
+# ansible-role-telegraf`); keep in sync with defaults/main.yml and
+# tasks/assert.yml, which keeps the semantic checks argument specs can't
+# express (drop-in name uniqueness, plugin-name patterns, option-value shapes).
+# Defaults are declared here only where they are literals; computed defaults
+# (facts- or other-variable-derived) are described instead, since
+# defaults/main.yml always supplies them.
+argument_specs:
+  main:
+    short_description: Install and configure Telegraf on RHEL 9/10.
+    description:
+      - Installs telegraf from the InfluxData repository (or a repository managed
+        elsewhere), renders the [agent] table and [global_tags] into
+        /etc/telegraf/telegraf.conf, and one drop-in per plugin entry into
+        /etc/telegraf/telegraf.d, which the packaged telegraf unit loads on every
+        start. Restarts telegraf when its configuration changes.
+    options:
+      # ---------------------------------------------------------------------
+      # Platform
+      # ---------------------------------------------------------------------
+      telegraf_supported_distributions:
+        description:
+          - Distributions accepted by preflight, as reported by
+            C(ansible_facts['distribution']). Other Enterprise Linux rebuilds can
+            be added here but are not tested.
+        type: list
+        elements: str
+        default: [RedHat, AlmaLinux, Rocky]
+      # ---------------------------------------------------------------------
+      # Package / repository
+      # ---------------------------------------------------------------------
+      telegraf_manage_repo:
+        description:
+          - Manage the InfluxData repository (GPG key and C</etc/yum.repos.d/influxdata.repo>).
+            Set false when the repository is managed elsewhere (a mirror, a
+            Satellite content view); the packages then come from whatever
+            repositories are enabled on the host.
+        type: bool
+        default: true
+      telegraf_repo_baseurl:
+        description:
+          - The yum repository base URL. Defaults to the InfluxData repository for
+            the host's release and architecture.
+        type: str
+      telegraf_repo_enabled:
+        description:
+          - Keep the repository enabled for routine C(dnf update), or disable it
+            and pin telegraf_version so only this role changes the package.
+        type: bool
+        default: true
+      telegraf_repo_gpgkey:
+        description:
+          - GPG key for the repository, a URL or a path on the host.
+        type: str
+        default: https://repos.influxdata.com/influxdata-archive_compat.key
+      telegraf_repo_gpgcheck:
+        description:
+          - Verify package signatures against the GPG key.
+        type: bool
+        default: true
+      telegraf_version:
+        description:
+          - Exact release to install, e.g. C(1.40.4). Empty (default) installs the
+            newest version the package source offers. When set, the role checks
+            the version exists in the package source before changing anything.
+        type: str
+        default: ""
+      telegraf_extra_packages:
+        description:
+          - Extra OS packages installed alongside telegraf, from the host's
+            enabled repositories.
+        type: list
+        elements: str
+        default: []
+      # ---------------------------------------------------------------------
+      # Service
+      # ---------------------------------------------------------------------
+      telegraf_service_enabled:
+        description:
+          - Whether the telegraf service starts at boot.
+        type: bool
+        default: true
+      telegraf_service_state:
+        description:
+          - Desired telegraf service state. The restart handler only acts while
+            this is C(started).
+        type: str
+        choices: [started, stopped, reloaded, restarted]
+        default: started
+      # ---------------------------------------------------------------------
+      # Configuration
+      # ---------------------------------------------------------------------
+      telegraf_config_dir:
+        description:
+          - Configuration directory. The role renders C(telegraf.conf) here and
+            the plugin drop-ins in C(telegraf.d) beneath it.
+        type: str
+        default: /etc/telegraf
+      telegraf_dropin_dir:
+        description:
+          - Drop-in directory. Defaults to C(<telegraf_config_dir>/telegraf.d).
+        type: str
+      telegraf_config_owner:
+        description:
+          - Owner of the rendered configuration files.
+        type: str
+        default: root
+      telegraf_config_group:
+        description:
+          - Group of the rendered configuration files. Drop-ins can hold
+            credentials, so they are group readable only by default.
+        type: str
+        default: telegraf
+      telegraf_config_mode:
+        description:
+          - "Mode of the rendered configuration files. Keep it group- or
+             world-readable: telegraf runs as its own user."
+        type: str
+        default: "0640"
+      telegraf_purge_dropins:
+        description:
+          - Remove C(*.conf) files in telegraf.d the role did not render, so the
+            directory holds exactly what the plugin variables describe.
+        type: bool
+        default: true
+      # ---------------------------------------------------------------------
+      # Agent (the [agent] table of telegraf.conf)
+      # ---------------------------------------------------------------------
+      telegraf_agent_interval:
+        description:
+          - Default data collection interval for all inputs, a quoted duration
+            string such as C(10s) or C(1m).
+        type: str
+        default: 10s
+      telegraf_agent_round_interval:
+        description:
+          - Round collection to the interval (collect on C(:00), C(:10), ...).
+        type: bool
+        default: true
+      telegraf_agent_collection_jitter:
+        description:
+          - Jitter collection by a random duration up to this value, to spread
+            sysfs queries across hosts.
+        type: str
+        default: 0s
+      telegraf_agent_flush_interval:
+        description:
+          - Default flushing interval for all outputs.
+        type: str
+        default: 10s
+      telegraf_agent_flush_jitter:
+        description:
+          - Jitter the flush interval by a random duration up to this value.
+        type: str
+        default: 0s
+      telegraf_agent_metric_batch_size:
+        description:
+          - Maximum metrics per write to an output.
+        type: int
+        default: 1000
+      telegraf_agent_metric_buffer_limit:
+        description:
+          - Maximum unwritten metrics per output; the oldest are dropped first
+            when the buffer fills.
+        type: int
+        default: 10000
+      telegraf_agent_precision:
+        description:
+          - Round collected metrics to this precision. Empty keeps full precision.
+        type: str
+        default: ""
+      telegraf_agent_hostname:
+        description:
+          - Override the hostname for the C(host) tag. Empty uses the host's
+            hostname.
+        type: str
+        default: ""
+      telegraf_agent_omit_hostname:
+        description:
+          - Do not set the C(host) tag at all.
+        type: bool
+        default: false
+      telegraf_agent_quiet:
+        description:
+          - Log only error level messages. Written to telegraf.conf only when
+            true.
+        type: bool
+        default: false
+      telegraf_agent_debug:
+        description:
+          - Log at debug level. Written to telegraf.conf only when true.
+        type: bool
+        default: false
+      # ---------------------------------------------------------------------
+      # Global tags (the [global_tags] table of telegraf.conf)
+      # ---------------------------------------------------------------------
+      telegraf_global_tags:
+        description:
+          - Tags added to every metric. Tags set by plugins override these.
+        type: dict
+        default: {}
+      # ---------------------------------------------------------------------
+      # Plugins
+      # ---------------------------------------------------------------------
+      telegraf_inputs:
+        description:
+          - Input plugin entries, one drop-in file each — see defaults/main.yml
+            for the entry schema and the rendering rules.
+        type: list
+        elements: dict
+        default: []
+        options:
+          name:
+            description:
+              - The plugin, e.g. C(cpu) — becomes C([[inputs.cpu]]). Lower-case
+                letters, digits and underscores only.
+            type: str
+            required: true
+          file:
+            description:
+              - Drop-in file name without C(.conf); defaults to C(name). Use it to
+                give two instances of one plugin distinct files.
+            type: str
+          options:
+            description:
+              - Plugin options. Scalars and lists render under the plugin table;
+                a mapping renders as a sub-table; a list of mappings renders as an
+                array of tables.
+            type: dict
+            default: {}
+      telegraf_outputs:
+        description:
+          - Output plugin entries; same schema as telegraf_inputs.
+        type: list
+        elements: dict
+        default: []
+        options:
+          name:
+            description:
+              - The plugin, e.g. C(file) — becomes C([[outputs.file]]).
+            type: str
+            required: true
+          file:
+            description:
+              - Drop-in file name without C(.conf); defaults to C(name).
+            type: str
+          options:
+            description:
+              - Plugin options; same rendering rules as telegraf_inputs.
+            type: dict
+            default: {}
+      telegraf_processors:
+        description:
+          - Processor plugin entries; same schema as telegraf_inputs.
+        type: list
+        elements: dict
+        default: []
+        options:
+          name:
+            description:
+              - The plugin, e.g. C(rename) — becomes C([[processors.rename]]).
+            type: str
+            required: true
+          file:
+            description:
+              - Drop-in file name without C(.conf); defaults to C(name).
+            type: str
+          options:
+            description:
+              - Plugin options; same rendering rules as telegraf_inputs.
+            type: dict
+            default: {}
+      telegraf_aggregators:
+        description:
+          - Aggregator plugin entries; same schema as telegraf_inputs.
+        type: list
+        elements: dict
+        default: []
+        options:
+          name:
+            description:
+              - The plugin, e.g. C(lowpass) — becomes C([[aggregators.lowpass]]).
+            type: str
+            required: true
+          file:
+            description:
+              - Drop-in file name without C(.conf); defaults to C(name).
+            type: str
+          options:
+            description:
+              - Plugin options; same rendering rules as telegraf_inputs.
+            type: dict
+            default: {}
+      # ---------------------------------------------------------------------
+      # Network and logging
+      # ---------------------------------------------------------------------
+      telegraf_task_retries:
+        description:
+          - Retries for tasks that download (GPG key, packages) or query the
+            repository.
+        type: int
+        default: 3
+      telegraf_task_delay:
+        description:
+          - Delay between those retries, seconds.
+        type: int
+        default: 15
+      telegraf_repo_timeout:
+        description:
+          - dnf repository per-request timeout, seconds.
+        type: int
+        default: 120
+      telegraf_repo_retries:
+        description:
+          - dnf repository download retries.
+        type: int
+        default: 10
+      telegraf_dnf_lock_timeout:
+        description:
+          - Seconds to wait for the dnf lock before failing.
+        type: int
+        default: 300
+      telegraf_no_log:
+        description:
+          - Hide the output of the configuration tasks, which can render
+            credentials into drop-ins.
+        type: bool
+        default: true

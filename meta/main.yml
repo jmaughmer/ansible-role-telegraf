@@ -1,0 +1,16 @@
+---
+galaxy_info:
+  role_name: telegraf
+  namespace: jmaughmer
+  author: Justin Maughmer
+  description: >-
+    Install and configure Telegraf, the InfluxData metrics agent, from the
+    InfluxData repository on RHEL 9 and 10, with agent settings, global tags and
+    plugin drop-ins rendered from structured variables
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: EL
+      versions: ["9", "10"]
+  galaxy_tags: [telegraf, metrics, monitoring, influxdata, agent]
+dependencies: []

@@ -1,0 +1,53 @@
+---
+- name: Configure | Create the configuration directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ telegraf_config_owner }}"
+    group: "{{ telegraf_config_group }}"
+    mode: "0755"
+  loop:
+    - "{{ telegraf_config_dir }}"
+    - "{{ telegraf_dropin_dir }}"
+
+- name: Configure | Render telegraf.conf
+  ansible.builtin.template:
+    src: telegraf.conf.j2
+    dest: "{{ telegraf_config_dir }}/telegraf.conf"
+    owner: "{{ telegraf_config_owner }}"
+    group: "{{ telegraf_config_group }}"
+    mode: "{{ telegraf_config_mode }}"
+  notify: restart telegraf
+  no_log: "{{ telegraf_no_log }}"
+
+- name: Configure | Render the plugin drop-ins
+  ansible.builtin.template:
+    src: plugin-dropin.conf.j2
+    dest: "{{ telegraf_dropin_dir }}/{{ item.file }}.conf"
+    owner: "{{ telegraf_config_owner }}"
+    group: "{{ telegraf_config_group }}"
+    mode: "{{ telegraf_config_mode }}"
+  loop: "{{ __telegraf_dropins }}"
+  loop_control:
+    label: "{{ item.kind }}.{{ item.name }} -> {{ item.file }}.conf"
+  notify: restart telegraf
+  no_log: "{{ telegraf_no_log }}"
+
+- name: Configure | List the drop-in files
+  ansible.builtin.find:
+    paths: "{{ telegraf_dropin_dir }}"
+    patterns: "*.conf"
+    file_type: file
+  register: __telegraf_dropin_files
+  when: telegraf_purge_dropins | bool
+
+- name: Configure | Remove the drop-ins this role does not render
+  ansible.builtin.file:
+    path: "{{ telegraf_dropin_dir }}/{{ item }}"
+    state: absent
+  loop: >-
+    {{ __telegraf_dropin_files.files | default([]) | map(attribute='path') | map('basename')
+       | difference(__telegraf_managed_dropin_files) | list }}
+  when: telegraf_purge_dropins | bool
+  notify: restart telegraf
+  no_log: "{{ telegraf_no_log }}"

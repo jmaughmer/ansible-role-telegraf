@@ -1,0 +1,56 @@
+---
+# Internal variables, evaluated lazily.
+
+__telegraf_supported_major_versions: ["9", "10"]
+
+# Plugin kinds, in render order. All four lists share one rendering macro, so
+# the order only names them consistently.
+__telegraf_plugin_kinds: [inputs, outputs, processors, aggregators]
+
+# Drop-in file names must be safe as file names; plugin names become TOML
+# table identifiers (all telegraf plugin names are lower-case with underscores).
+__telegraf_file_name_pattern: '^(?!.*\.\.)[A-Za-z0-9._-]+$'
+__telegraf_plugin_name_pattern: '^[a-z0-9_]+$'
+
+# Every plugin entry of the four telegraf_* lists, resolved:
+# {kind, name, file, options}. `file` defaults to the plugin name, so each
+# entry becomes telegraf.d/<file>.conf.
+__telegraf_dropins: >-
+  {%- set entries = [] -%}
+  {%- for kind in __telegraf_plugin_kinds -%}
+  {%- for entry in lookup('vars', 'telegraf_' ~ kind) | default([], true) -%}
+  {%- set _ = entries.append({
+    'kind': kind,
+    'name': entry.name | default('', true),
+    'file': entry.file | default(entry.name | default('', true), true),
+    'options': entry.options | default({}, true)
+  }) -%}
+  {%- endfor -%}
+  {%- endfor -%}
+  {{ entries }}
+
+# The drop-in file names (with .conf) this role renders. The purge in
+# tasks/configure.yml keeps exactly these.
+__telegraf_managed_dropin_files: >-
+  {{ __telegraf_dropins | map(attribute='file') | map('regex_replace', '$', '.conf') | list }}
+
+# Option values the renderer cannot emit: anything that is not a scalar, a
+# list of scalars, a mapping, or a list of mappings — a list mixing mappings
+# and scalars, for instance, or null. Feeds the preflight assert.
+__telegraf_bad_option_values: >-
+  {%- set bad = [] -%}
+  {%- for entry in __telegraf_dropins -%}
+  {%- for item in entry.options | dict2items -%}
+  {%- set value = item.value -%}
+  {%- if value is string or value is mapping or value is number or value is boolean -%}
+  {%- elif value is sequence -%}
+  {%- set matched = value | select('mapping') | list | length -%}
+  {%- if matched > 0 and matched < (value | length) -%}
+  {%- set _ = bad.append(entry.kind ~ '.' ~ entry.name ~ ' option ' ~ item.key) -%}
+  {%- endif -%}
+  {%- else -%}
+  {%- set _ = bad.append(entry.kind ~ '.' ~ entry.name ~ ' option ' ~ item.key) -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {%- endfor -%}
+  {{ bad }}

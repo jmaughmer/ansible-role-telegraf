@@ -1,0 +1,7 @@
+---
+- name: Deploy Telegraf
+  hosts: telegraf
+  become: true
+  gather_facts: true
+  roles:
+    - role: telegraf

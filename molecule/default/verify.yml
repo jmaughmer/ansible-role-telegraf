@@ -1,0 +1,181 @@
+---
+# Asserts what the role ACTUALLY writes and what telegraf does with it: the
+# rendered configuration files, the purged drop-in directory, and metrics
+# flowing through the configured pipeline (journald captures the stdout
+# output). Paths are the role's defaults on purpose — the scenario does not
+# override them.
+- name: Verify
+  hosts: all
+  gather_facts: true
+  tasks:
+    - name: Collect service state
+      ansible.builtin.service_facts:
+
+    - name: Assert telegraf is running
+      ansible.builtin.assert:
+        that: (ansible_facts.services.get('telegraf.service', {}).state | default('absent')) == 'running'
+        fail_msg: >-
+          telegraf.service is not running:
+          {{ ansible_facts.services.get('telegraf.service', {'state': 'absent'}).state }}
+
+    - name: Check the service is enabled at boot  # noqa: command-instead-of-module
+      ansible.builtin.command: systemctl is-enabled telegraf
+      register: telegraf_enabled
+      changed_when: false
+
+    - name: Assert telegraf is enabled
+      ansible.builtin.assert:
+        that: (telegraf_enabled.stdout | trim) == 'enabled'
+        fail_msg: "systemctl is-enabled telegraf: {{ telegraf_enabled.stdout | trim }}"
+
+    - name: Query the installed package  # noqa: command-instead-of-module
+      ansible.builtin.command: rpm -q telegraf
+      register: telegraf_pkg
+      changed_when: false
+
+    - name: Assert telegraf is installed
+      ansible.builtin.assert:
+        that: telegraf_pkg.rc == 0
+        fail_msg: "rpm -q telegraf: {{ (telegraf_pkg.stdout ~ telegraf_pkg.stderr) | trim }}"
+
+    - name: Slurp the repository file
+      ansible.builtin.slurp:
+        src: /etc/yum.repos.d/influxdata.repo
+      register: repo_file
+
+    - name: Assert the repository points at this host's release
+      vars:
+        repo: "{{ repo_file.content | b64decode }}"
+      ansible.builtin.assert:
+        that:
+          - "('repos.influxdata.com/rhel/' ~ ansible_facts['distribution_major_version'] ~ '/') in repo"
+          - "'influxdata-archive_compat.key' in repo"
+          - "'gpgcheck = 1' in repo"
+        fail_msg: "{{ repo }}"
+
+    - name: Slurp telegraf.conf
+      ansible.builtin.slurp:
+        src: /etc/telegraf/telegraf.conf
+      register: main_conf
+
+    - name: Assert the main configuration holds the agent settings and global tags
+      vars:
+        conf: "{{ main_conf.content | b64decode }}"
+      ansible.builtin.assert:
+        that:
+          - "'[agent]' in conf"
+          - "'interval = \"10s\"' in conf"
+          - "'[global_tags]' in conf"
+          - "'environment = \"molecule\"' in conf"
+          - "'role = \"telegraf\"' in conf"
+        fail_msg: "{{ conf }}"
+
+    - name: Slurp the rendered drop-ins
+      ansible.builtin.slurp:
+        src: "/etc/telegraf/telegraf.d/{{ item }}"
+      loop:
+        - cpu.conf
+        - mem.conf
+        - disk-molecule.conf
+        - system-molecule.conf
+        - file.conf
+        - rename.conf
+        - lowpass.conf
+      register: dropin_contents
+
+    - name: Assert the drop-ins hold the rendered plugin configuration
+      ansible.builtin.assert:
+        that:
+          - "'[[inputs.cpu]]' in all_dropins"
+          - "'[inputs.cpu.tagdrop]' in all_dropins"
+          - "'cpu = [\"cpu99\"]' in all_dropins"
+          - "'[[inputs.mem]]' in all_dropins"
+          - "'[[inputs.disk]]' in all_dropins"
+          - "'[[inputs.system]]' in all_dropins"
+          - "'[[outputs.file]]' in all_dropins"
+          - "'files = [\"stdout\"]' in all_dropins"
+          - "'[[processors.rename]]' in all_dropins"
+          - "'[[processors.rename.replace]]' in all_dropins"
+          - "'tag = \"path\"' in all_dropins"
+          - "'dest = \"resource\"' in all_dropins"
+          - "'[[aggregators.lowpass]]' in all_dropins"
+          - "'period = \"30s\"' in all_dropins"
+        fail_msg: "{{ all_dropins }}"
+      vars:
+        all_dropins: "{{ dropin_contents.results | map(attribute='content') | map('b64decode') | join('\n') }}"
+
+    - name: Stat the configuration files
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /etc/telegraf/telegraf.conf
+        - /etc/telegraf/telegraf.d/cpu.conf
+        - /etc/telegraf/telegraf.d/rename.conf
+      register: conf_stats
+
+    - name: Assert configuration ownership and mode
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.pw_name == 'root'
+          - item.stat.gr_name == 'telegraf'
+          - item.stat.mode == '0640'
+        fail_msg: "{{ item.item }} is {{ item.stat }}"
+      loop: "{{ conf_stats.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Stat the stray drop-in from prepare
+      ansible.builtin.stat:
+        path: /etc/telegraf/telegraf.d/stray.conf
+      register: stray
+
+    - name: Assert the unmanaged drop-in was removed
+      ansible.builtin.assert:
+        that: not stray.stat.exists
+        fail_msg: stray.conf survived the purge
+
+    - name: List the drop-in directory
+      ansible.builtin.find:
+        paths: /etc/telegraf/telegraf.d
+        patterns: "*.conf"
+        file_type: file
+      register: final_dropins
+
+    - name: Assert the drop-in directory holds exactly the rendered files
+      ansible.builtin.assert:
+        that: >-
+          {{ final_dropins.files | map(attribute='path') | map('basename') | sort
+             == ['cpu.conf', 'disk-molecule.conf', 'file.conf', 'lowpass.conf',
+                 'mem.conf', 'rename.conf', 'system-molecule.conf'] }}
+        fail_msg: "drop-ins: {{ final_dropins.files | map(attribute='path') | map('basename') | sort }}"
+
+    # Telegraf's first collection lands about one interval plus one flush
+    # after the service starts; the file output writes line protocol to
+    # stdout, which journald captures. Bounded retries cover the wait.
+    - name: Wait for telegraf to collect and emit metrics
+      ansible.builtin.command: journalctl -u telegraf --no-pager -o cat
+      register: journal
+      until: >-
+        ('cpu,' in journal.stdout) and ('mem,' in journal.stdout)
+        and ('disk,' in journal.stdout) and ('resource=' in journal.stdout)
+        and ('system,' in journal.stdout)
+      retries: 18
+      delay: 5
+      changed_when: false
+
+    - name: Assert the pipeline applied the configuration
+      ansible.builtin.assert:
+        that:
+          - "'usage_guest' not in journal.stdout"    # fieldexclude applied
+          - "'path=' not in journal.stdout"          # the disk path tag was renamed
+          - "'resource=' in journal.stdout"          # ... to resource
+          - "'environment=molecule' in journal.stdout" # global tags applied
+          - "'role=telegraf' in journal.stdout"
+        fail_msg: "{{ journal.stdout }}"
+
+    # The lab VMs exist to cover what containers could not: SELinux enforcing.
+    - name: Assert SELinux is enforcing
+      ansible.builtin.assert:
+        that: ansible_facts.selinux.mode == 'enforcing'
+        fail_msg: SELinux is not enforcing

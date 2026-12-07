@@ -1,0 +1,11 @@
+{#- One plugin instance per drop-in file. `item` is an entry of
+    __telegraf_dropins from the loop in tasks/configure.yml:
+    {kind, name, file, options}. -#}
+{%- import '_macros.j2' as toml -%}
+# {{ ansible_managed }}
+#
+# Rendered by ansible-role-telegraf from telegraf_{{ item.kind }}: edits are
+# overwritten. The packaged telegraf unit loads every *.conf in this directory
+# on every start.
+
+{{ toml.plugin_section(item.kind, item.name, item.options) }}

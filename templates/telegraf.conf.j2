@@ -1,0 +1,43 @@
+{#- The main telegraf configuration: the [agent] table and [global_tags], both
+    from role variables. The plugin drop-ins live in telegraf.d and are
+    rendered by plugin-dropin.conf.j2.
+
+    Whitespace note: ansible renders with trim_blocks and lstrip_blocks, so
+    the conditional lines below use plain {% %} tags — trim_blocks removes the
+    newline after each tag, which is what keeps the rendered file newline-exact
+    whether or not the optional settings are present. -#}
+{%- import '_macros.j2' as toml -%}
+# {{ ansible_managed }}
+#
+# Rendered by ansible-role-telegraf: edits are overwritten. Plugin configuration
+# lives in one file per plugin under {{ telegraf_dropin_dir }}/ — the packaged
+# telegraf unit loads every *.conf there on every start.
+
+[agent]
+  interval = {{ telegraf_agent_interval | to_json }}
+  round_interval = {{ 'true' if telegraf_agent_round_interval | bool else 'false' }}
+  collection_jitter = {{ telegraf_agent_collection_jitter | to_json }}
+  flush_interval = {{ telegraf_agent_flush_interval | to_json }}
+  flush_jitter = {{ telegraf_agent_flush_jitter | to_json }}
+  metric_batch_size = {{ telegraf_agent_metric_batch_size | int }}
+  metric_buffer_limit = {{ telegraf_agent_metric_buffer_limit | int }}
+{% if telegraf_agent_precision | string | length > 0 %}
+  precision = {{ telegraf_agent_precision | to_json }}
+{% endif %}
+{% if telegraf_agent_hostname | string | length > 0 %}
+  hostname = {{ telegraf_agent_hostname | to_json }}
+{% endif %}
+  omit_hostname = {{ 'true' if telegraf_agent_omit_hostname | bool else 'false' }}
+{% if telegraf_agent_quiet | bool %}
+  quiet = true
+{% endif %}
+{% if telegraf_agent_debug | bool %}
+  debug = true
+{% endif %}
+{% if telegraf_global_tags | length > 0 %}
+
+[global_tags]
+{% for item in telegraf_global_tags | dict2items %}
+  {{ item.key }} = {{ toml.toml_value(item.value) }}
+{% endfor %}
+{% endif %}
