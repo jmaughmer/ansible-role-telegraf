@@ -54,3 +54,35 @@ __telegraf_bad_option_values: >-
   {%- endfor -%}
   {%- endfor -%}
   {{ bad }}
+
+# The keys the plugin entries actually use. The resolved __telegraf_dropins
+# drops unknown keys while building entries, so the preflight checks the raw
+# lists: an entry key outside name/file/options is ignored silently by the
+# renderer. Feeds the preflight assert.
+__telegraf_entry_keys: >-
+  {{ ((telegraf_inputs | default([], true)) + (telegraf_outputs | default([], true))
+      + (telegraf_processors | default([], true)) + (telegraf_aggregators | default([], true)))
+     | select('mapping') | map('dict2items') | flatten | map(attribute='key') | unique | list }}
+
+__telegraf_unexpected_entry_keys: >-
+  {{ __telegraf_entry_keys | difference(['name', 'file', 'options']) }}
+
+# Telegraf's [global_tags] takes key="value" string pairs, and the template
+# renders tag values through toml_value — a non-string value would render
+# unquoted and stop the service at startup. Feeds the preflight assert.
+__telegraf_nonstring_global_tags: >-
+  {%- set bad = [] -%}
+  {%- if telegraf_global_tags is mapping -%}
+  {%- for item in telegraf_global_tags | dict2items -%}
+  {%- if item.value is not string -%}
+  {%- set _ = bad.append(item.key | string) -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {%- endif -%}
+  {{ bad }}
+
+# The drop-in names the purge keeps: everything it renders, plus the main
+# config — if telegraf_dropin_dir is pointed at the config directory itself,
+# the purge must not delete the telegraf.conf it just rendered.
+__telegraf_purge_keep: >-
+  {{ __telegraf_managed_dropin_files + [(telegraf_config_dir ~ '/telegraf.conf') | basename] }}

@@ -1,12 +1,12 @@
 ---
 # Runs only when a pinned install is about to happen. Confirms telegraf_version
 # exists in the package source before anything is changed. The index has to be
-# current to list a version published since the last update, so repoquery runs
-# against the live repository.
+# current to list a version published since the last cache refresh, so repoquery
+# runs with --refresh to pull the repository metadata first.
 - name: Install | Query available telegraf versions
   ansible.builtin.command:
     argv: >-
-      {{ ['dnf', '-q', 'repoquery', '--qf', '%{version}']
+      {{ ['dnf', '-q', 'repoquery', '--refresh', '--qf', '%{version}']
          + (['--enablerepo=influxdata'] if telegraf_manage_repo | bool else [])
          + ['telegraf'] }}
   register: __telegraf_available

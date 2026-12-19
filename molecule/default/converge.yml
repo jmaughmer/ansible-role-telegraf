@@ -23,8 +23,8 @@
       # drop-in name (the default — the plugin name — would collide).
       - name: mem
         file: mem-extra
-      # Two instances of one plugin need distinct file names; disk keeps the
-      # role-rendered file name it is asserted under.
+      # The file key names the drop-ins verify asserts — disk-molecule.conf,
+      # not the default disk.conf.
       - name: disk
         file: disk-molecule
       - name: system

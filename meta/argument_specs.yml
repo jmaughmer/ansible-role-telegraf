@@ -200,7 +200,8 @@ argument_specs:
       # ---------------------------------------------------------------------
       telegraf_global_tags:
         description:
-          - Tags added to every metric. Tags set by plugins override these.
+          - Tags added to every metric. Values must be strings. Tags set by
+            plugins override these.
         type: dict
         default: {}
       # ---------------------------------------------------------------------

@@ -49,6 +49,25 @@
       need distinct file names.
     quiet: true
 
+- name: Assert the plugin entries carry only the documented keys
+  ansible.builtin.assert:
+    that: __telegraf_unexpected_entry_keys | length == 0
+    fail_msg: >-
+      Plugin entries accept only the keys name, file and options — the renderer
+      ignores unknown keys, which silently drops the configuration they were
+      meant to carry. Unexpected keys: {{ __telegraf_unexpected_entry_keys | join(', ') }}.
+    quiet: true
+
+- name: Assert the global tag values are strings
+  ansible.builtin.assert:
+    that: __telegraf_nonstring_global_tags | length == 0
+    fail_msg: >-
+      telegraf_global_tags values must be strings: telegraf's [global_tags] takes
+      key="value" pairs, and a non-string value renders unquoted and stops the
+      service at startup. Quote them in YAML (environment: "1").
+      Non-string tags: {{ __telegraf_nonstring_global_tags | join(', ') }}.
+    quiet: true
+
 - name: Assert the plugin option values are renderable
   ansible.builtin.assert:
     that: __telegraf_bad_option_values | length == 0

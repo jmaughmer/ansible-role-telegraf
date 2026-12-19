@@ -132,6 +132,9 @@ Each entry in the four plugin lists is a mapping:
 | `file` | optional drop-in file name, without `.conf`; defaults to `name`. Use it to give two instances of one plugin distinct files. |
 | `options` | plugin options — see the rendering rules below. |
 
+Entries accept only these three keys — the preflight fails on any other key,
+because the renderer would silently drop what it does not know.
+
 The role renders the TOML for you (ansible-core has no TOML filter), with one
 rule worth knowing: **sub-tables always render after the scalars**, so the
 option order in the variable never matters:
@@ -200,7 +203,8 @@ information is machine-readable in
 [`meta/argument_specs.yml`](meta/argument_specs.yml) and shown by
 `ansible-doc -t role ansible-role-telegraf`. The preflight
 (`tasks/assert.yml`) keeps the semantic checks argument specs cannot express:
-drop-in name uniqueness, plugin-name patterns and option-value shapes.
+drop-in name uniqueness, plugin-name patterns, entry key sets, option-value
+shapes, and string-valued global tags.
 
 ## Testing
 

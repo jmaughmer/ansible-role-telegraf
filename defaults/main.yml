@@ -99,7 +99,8 @@ telegraf_agent_debug: false
 # Global tags (the [global_tags] table of telegraf.conf)
 # =============================================================================
 # Tags added to every metric, e.g. { environment: production, dc: us-east-1 }.
-# Tags set by plugins override these.
+# Values must be strings — telegraf's [global_tags] takes key="value" pairs,
+# and the preflight rejects non-strings. Tags set by plugins override these.
 telegraf_global_tags: {}
 
 # =============================================================================

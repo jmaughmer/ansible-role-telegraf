@@ -47,7 +47,7 @@
     state: absent
   loop: >-
     {{ __telegraf_dropin_files.files | default([]) | map(attribute='path') | map('basename')
-       | difference(__telegraf_managed_dropin_files) | list }}
+       | difference(__telegraf_purge_keep) | list }}
   when: telegraf_purge_dropins | bool
   notify: restart telegraf
   no_log: "{{ telegraf_no_log }}"
